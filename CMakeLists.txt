@@ -50,19 +50,19 @@ if (ENABLE_PROFILING)
     add_definitions(-DTRACY_ENABLE)
 endif()
 
-message(STATUS "Installing libconfig++")
-
-# Add libconfig package
-CPMAddPackage(
-        NAME libconfig
-        GIT_REPOSITORY https://github.com/hyperrealm/libconfig.git
-        GIT_TAG "v1.8.1"
-        OPTIONS
-        "BUILD_SHARED_LIB0 OFF"
-        "BUILD_EXAMPLES OFF"
-        "BUILD_TESTS OFF"
-        "LIBCONFIG_STATIC ON"
-)
+#message(STATUS "Installing libconfig++")
+#
+## Add libconfig package
+#CPMAddPackage(
+#        NAME libconfig
+#        GIT_REPOSITORY https://github.com/hyperrealm/libconfig.git
+#        GIT_TAG "v1.8.1"
+#        OPTIONS
+#        "BUILD_SHARED_LIB0 OFF"
+#        "BUILD_EXAMPLES OFF"
+#        "BUILD_TESTS OFF"
+#        "LIBCONFIG_STATIC ON"
+#)
 
 # Add OpenVR package
 CPMAddPackage(
@@ -70,6 +70,22 @@ CPMAddPackage(
         GIT_REPOSITORY https://github.com/ValveSoftware/openvr.git
         GIT_TAG "v2.12.14"
         DOWNLOAD_ONLY YES # don’t try to add as CMake project
+)
+
+message(STATUS "Installing display manager")
+
+# Add raylib and raylib-cpp packages
+CPMAddPackage(
+        NAME raylib
+        GIT_REPOSITORY https://github.com/raysan5/raylib.git
+        GIT_TAG 5.5
+)
+
+CPMAddPackage(
+        NAME raylib-cpp
+        GIT_REPOSITORY https://github.com/RobLoach/raylib-cpp.git
+        GIT_TAG v5.5.0
+        #            OPTIONS "CMAKE_BUILD_TYPE=Release"
 )
 
 # Create an imported target for OpenVR
@@ -96,11 +112,14 @@ elseif(APPLE)
 endif()
 
 # Link it to your program
-target_link_libraries(NyaTrackers PUBLIC OpenVR::OpenVRSDK)
+# Include directories and link libraries
+target_include_directories(NyaTrackers PUBLIC ${raylib_SOURCE_DIR}/src/external ${raylib-cpp_SOURCE_DIR}/include ${raylib_SOURCE_DIR}/src)
+target_link_libraries(NyaTrackers PUBLIC raylib)
 
 target_include_directories(NyaTrackers PUBLIC ${libconfig_SOURCE_DIR}/lib)
-target_link_libraries(NyaTrackers PUBLIC config++)
 target_include_directories(NyaTrackers PUBLIC ${openvr_SOURCE_DIR}/headers)
+#target_link_libraries(NyaTrackers PUBLIC config++)
+target_link_libraries(NyaTrackers PUBLIC OpenVR::OpenVRSDK)
 
 if (WIN32)
     find_program(GCC_PATH NAMES gcc.exe REQUIRED)
