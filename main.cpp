@@ -10,6 +10,7 @@
 int main()
 {
     bool display_enabled = true;
+    bool isVREnabled = false;
 
     // Init simple 3D window
     // Initialize window
@@ -34,17 +35,16 @@ int main()
     vr::EVRInitError error = vr::VRInitError_None;
     vr_system = vr::VR_Init(&error, vr::VRApplication_Scene);
 
-    if (error != vr::VRInitError_None) {
-        std::cerr << "Unable to init VR runtime: "
-                  << vr::VR_GetVRInitErrorAsEnglishDescription(error) << std::endl;
-        return -1;
-    }
+    if (error != vr::VRInitError_None)
+        std::cerr << "Unable to init VR runtime: " << vr::VR_GetVRInitErrorAsEnglishDescription(error) << std::endl;
+    else
+        isVREnabled = true;
 
     // Draw gizmo roatted to HMD orientation (axes)
     // Compute gizmo end pos using roation matrix from SteamVR (apply rotation matrix to points
-    float xend[3] = { 1.0f, 0.0f, 0.0f }; // X axis
-    float yend[3] = { 0.0f, 1.0f, 0.0f }; // Y axis
-    float zend[3] = { 0.0f, 0.0f, 1.0f }; // Z axis
+    float xend[3] = { 0.0f, 0.0f, 0.0f }; // X axis
+    float yend[3] = { 0.0f, 0.0f, 0.0f }; // Y axis
+    float zend[3] = { 0.0f, 0.0f, 0.0f }; // Z axis
 
     float xlhand[3] = { 0.0f, 0.0f, 0.0f };
     float ylhand[3] = { 0.0f, 0.0f, 0.0f };
@@ -60,22 +60,89 @@ int main()
 
     while (1)
     {
-        vr::TrackedDevicePose_t poses[vr::k_unMaxTrackedDeviceCount];
-        vr_system->GetDeviceToAbsoluteTrackingPose(
-            vr::TrackingUniverseStanding, // "Standing" tracking origin
-            0,                            // predicted seconds into the future
-            poses,
-            vr::k_unMaxTrackedDeviceCount
-        );
+        if (isVREnabled)
+        {
+            vr::TrackedDevicePose_t poses[vr::k_unMaxTrackedDeviceCount];
+            vr_system->GetDeviceToAbsoluteTrackingPose(
+                vr::TrackingUniverseStanding, // "Standing" tracking origin
+                0,                            // predicted seconds into the future
+                poses,
+                vr::k_unMaxTrackedDeviceCount
+            );
+
+            // Get HMD pose
+            if (poses[vr::k_unTrackedDeviceIndex_Hmd].bPoseIsValid) {
+                const vr::HmdMatrix34_t& mat = poses[vr::k_unTrackedDeviceIndex_Hmd].mDeviceToAbsoluteTracking;
+
+                // Position is in the last column of the matrix
+                xhmd = mat.m[0][3];
+                yhmd = mat.m[1][3];
+                zhmd = mat.m[2][3];
+
+                xend[0] = mat.m[0][0] * 1.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.0f;
+                xend[1] = mat.m[1][0] * 1.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.0f;
+                xend[2] = mat.m[2][0] * 1.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.0f;
+
+                yend[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 1.0f + mat.m[0][2] * 0.0f;
+                yend[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 1.0f + mat.m[1][2] * 0.0f;
+                yend[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 1.0f + mat.m[2][2] * 0.0f;
+
+                zend[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 1.0f;
+                zend[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 1.0f;
+                zend[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 1.0f;
+            }
+
+            // Get Left controller pose
+            if (poses[vr::k_unTrackedDeviceIndex_Hmd + 1].bPoseIsValid)
+            {
+                const vr::HmdMatrix34_t& mat = poses[vr::k_unTrackedDeviceIndex_Hmd + 1].mDeviceToAbsoluteTracking;
+                xl = mat.m[0][3];
+                yl = mat.m[1][3];
+                zl = mat.m[2][3];
+                xlhand[0] = mat.m[0][0] * 0.5f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.0f;
+                xlhand[1] = mat.m[1][0] * 0.5f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.0f;
+                xlhand[2] = mat.m[2][0] * 0.5f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.0f;
+
+                ylhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.5f + mat.m[0][2] * 0.0f;
+                ylhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.5f + mat.m[1][2] * 0.0f;
+                ylhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.5f + mat.m[2][2] * 0.0f;
+
+                zlhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.5f;
+                zlhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.5f;
+                zlhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.5f;
+            }
+
+            // Get Right controller pose
+            if (poses[vr::k_unTrackedDeviceIndex_Hmd + 2].bPoseIsValid)
+            {
+                const vr::HmdMatrix34_t& mat = poses[vr::k_unTrackedDeviceIndex_Hmd + 2].mDeviceToAbsoluteTracking;
+                xr = mat.m[0][3];
+                yr = mat.m[1][3];
+                zr = mat.m[2][3];
+                xrhand[0] = mat.m[0][0] * 0.5f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.0f;
+                xrhand[1] = mat.m[1][0] * 0.5f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.0f;
+                xrhand[2] = mat.m[2][0] * 0.5f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.0f;
+
+                yrhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.5f + mat.m[0][2] * 0.0f;
+                yrhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.5f + mat.m[1][2] * 0.0f;
+                yrhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.5f + mat.m[2][2] * 0.0f;
+
+                zrhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.5f;
+                zrhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.5f;
+                zrhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.5f;
+            }
+        }
 
         window.BeginDrawing();
         window.ClearBackground(BLACK);
+
 
         // Move target with arrow keys taking camera orientation into account
         raylib::Vector3 forward = camTarget - camPos;
         forward.y = 0; // Lock Y movement
         forward = forward.Normalize();
         raylib::Vector3 right = forward.CrossProduct({0, 1, 0}).Normalize();
+
         if (IsKeyDown(KEY_RIGHT))
         {
             camTarget = camTarget + right * 0.1f;
@@ -122,69 +189,7 @@ int main()
         camera.SetPosition(camPos);
         camera.SetTarget(camTarget);
 
-        // Get HMD pose
-        if (poses[vr::k_unTrackedDeviceIndex_Hmd].bPoseIsValid) {
-            const vr::HmdMatrix34_t& mat = poses[vr::k_unTrackedDeviceIndex_Hmd].mDeviceToAbsoluteTracking;
-
-            // Position is in the last column of the matrix
-            xhmd = mat.m[0][3];
-            yhmd = mat.m[1][3];
-            zhmd = mat.m[2][3];
-
-            camera.BeginMode();
-
-            xend[0] = mat.m[0][0] * 1.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.0f;
-            xend[1] = mat.m[1][0] * 1.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.0f;
-            xend[2] = mat.m[2][0] * 1.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.0f;
-
-            yend[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 1.0f + mat.m[0][2] * 0.0f;
-            yend[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 1.0f + mat.m[1][2] * 0.0f;
-            yend[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 1.0f + mat.m[2][2] * 0.0f;
-
-            zend[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 1.0f;
-            zend[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 1.0f;
-            zend[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 1.0f;
-        }
-
-        // Get Left controller pose
-        if (poses[vr::k_unTrackedDeviceIndex_Hmd + 1].bPoseIsValid)
-        {
-            const vr::HmdMatrix34_t& mat = poses[vr::k_unTrackedDeviceIndex_Hmd + 1].mDeviceToAbsoluteTracking;
-            xl = mat.m[0][3];
-            yl = mat.m[1][3];
-            zl = mat.m[2][3];
-            xlhand[0] = mat.m[0][0] * 0.5f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.0f;
-            xlhand[1] = mat.m[1][0] * 0.5f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.0f;
-            xlhand[2] = mat.m[2][0] * 0.5f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.0f;
-
-            ylhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.5f + mat.m[0][2] * 0.0f;
-            ylhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.5f + mat.m[1][2] * 0.0f;
-            ylhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.5f + mat.m[2][2] * 0.0f;
-
-            zlhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.5f;
-            zlhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.5f;
-            zlhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.5f;
-        }
-
-        // Get Right controller pose
-        if (poses[vr::k_unTrackedDeviceIndex_Hmd + 2].bPoseIsValid)
-        {
-            const vr::HmdMatrix34_t& mat = poses[vr::k_unTrackedDeviceIndex_Hmd + 2].mDeviceToAbsoluteTracking;
-            xr = mat.m[0][3];
-            yr = mat.m[1][3];
-            zr = mat.m[2][3];
-            xrhand[0] = mat.m[0][0] * 0.5f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.0f;
-            xrhand[1] = mat.m[1][0] * 0.5f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.0f;
-            xrhand[2] = mat.m[2][0] * 0.5f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.0f;
-
-            yrhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.5f + mat.m[0][2] * 0.0f;
-            yrhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.5f + mat.m[1][2] * 0.0f;
-            yrhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.5f + mat.m[2][2] * 0.0f;
-
-            zrhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.5f;
-            zrhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.5f;
-            zrhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.5f;
-        }
+        camera.BeginMode();
 
         // Draw HMD axes
         DrawCubeWires({xhmd, yhmd, zhmd},  0.1f, 0.1f, 0.1f, WHITE); // Small cube at HMD position
@@ -218,7 +223,6 @@ int main()
         DrawLine3D(camTarget, {camTarget.x, camTarget.y, camTarget.z + 0.1f}, BLUE);  // Z axis
 
         camera.EndMode();
-
         window.EndDrawing();
     }
 
