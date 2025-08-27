@@ -33,7 +33,7 @@ int main()
     vr::IVRSystem* vr_system = nullptr;
 
     vr::EVRInitError error = vr::VRInitError_None;
-    vr_system = vr::VR_Init(&error, vr::VRApplication_Scene);
+    vr_system = vr::VR_Init(&error, vr::VRApplication_Background);
 
     if (error != vr::VRInitError_None)
         std::cerr << "Unable to init VR runtime: " << vr::VR_GetVRInitErrorAsEnglishDescription(error) << std::endl;
@@ -130,6 +130,20 @@ int main()
                 zrhand[0] = mat.m[0][0] * 0.0f + mat.m[0][1] * 0.0f + mat.m[0][2] * 0.5f;
                 zrhand[1] = mat.m[1][0] * 0.0f + mat.m[1][1] * 0.0f + mat.m[1][2] * 0.5f;
                 zrhand[2] = mat.m[2][0] * 0.0f + mat.m[2][1] * 0.0f + mat.m[2][2] * 0.5f;
+            }
+        }
+
+        // C++: Add this after VR initialization
+        vr::IVRChaperone* chaperone = vr::VRChaperone();
+        vr::HmdVector3_t boundary[16]; // Max 16 points (usually less)
+        uint32_t numPoints = chaperone->GetBounds
+
+        if (numPoints > 1) {
+            for (uint32_t i = 0; i < numPoints; ++i) {
+                uint32_t next = (i + 1) % numPoints;
+                Vector3 p1 = { boundary[i].v[0], boundary[i].v[1], boundary[i].v[2] };
+                Vector3 p2 = { boundary[next].v[0], boundary[next].v[1], boundary[next].v[2] };
+                DrawLine3D(p1, p2, YELLOW);
             }
         }
 
